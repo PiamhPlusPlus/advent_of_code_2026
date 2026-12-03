@@ -1,75 +1,58 @@
-#include <bit>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <string>
-#include <utility>
 #include <vector>
 
+using i = std::ptrdiff_t;
 using u64 = std::uint64_t;
+
+struct Point { i x, y; };
 
 int main() {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
 
-    std::vector<std::string> grid;
-    for (std::string row; std::cin >> row;)
-        grid.push_back(std::move(row));
+    std::vector<std::string> forest;
+    std::array<std::vector<Point>, 2> trees;
 
-    if (grid.empty())
-        return std::cout << 0 << '\n', 0;
+    for (std::string row; std::cin >> row;) {
+        const i y = static_cast<i>(forest.size());
 
-    std::size_t H = grid.size();
-    std::size_t W = grid.front().size();
+        for (i x = 0; x < static_cast<i>(row.size()); ++x)
+            if (row[x] == '#')
+                trees[(x ^ y) & 1].push_back({x, y});
 
-    if (H > W) {
-        std::vector<std::string> t(W, std::string(H, '.'));
-
-        for (std::size_t y = 0; y < H; ++y)
-            for (std::size_t x = 0; x < W; ++x)
-                t[x][y] = grid[y][x];
-
-        grid.swap(t);
-        std::swap(H, W);
+        forest.push_back(row);
     }
 
-    const std::size_t words = (W + 63) / 64;
-    const std::size_t stride = words + 1;
+    const i width = forest.empty() ? 0
+        : static_cast<i>(forest.front().size());
 
-    std::vector<u64> forest(H * stride, 0);
+    u64 aligned = 0, total = 0;
 
-    auto at = [&](std::size_t y, std::size_t w) -> u64& {
-        return forest[y * stride + w];
-    };
+    for (const auto& group : trees)
+        for (auto p = group.begin(); p != group.end(); ++p)
+            for (auto q = p + 1; q != group.end(); ++q) {
+                const auto [x, y] = *p;
+                const i dx = q->x - x, dy = q->y - y;
 
-    for (std::size_t y = 0; y < H; ++y)
-        for (std::size_t x = 0; x < W; ++x)
-            at(y, x / 64) |=
-                u64(grid[y][x] == '#') << (x % 64);
+                if (dy < dx || dy <= -dx)
+                    continue;
 
-    u64 answer = 0;
+                const i a = (dy + dx) / 2;
+                const i b = (dy - dx) / 2;
 
-    for (std::size_t d = 1; d < H; ++d) {
-        const std::size_t word_shift = d / 64;
-        const unsigned bit_shift = d % 64;
+                if (x < b || x + a >= width)
+                    continue;
 
-        for (std::size_t y = 0; y + d < H; ++y) {
-
-            auto common = [&](std::size_t w) -> u64 {
-                return at(y, w) & at(y + d, w);
-            };
-
-            for (std::size_t w = 0; w + word_shift < words; ++w) {
-                const std::size_t s = w + word_shift;
-
-                u64 shifted = common(s) >> bit_shift;
-
-                if (bit_shift)
-                    shifted |= common(s + 1) << (64 - bit_shift);
-
-                answer += std::popcount(common(w) & shifted);
+                if (forest[y + a][x - b] == '#' &&
+                    forest[y + b][x + a] == '#') {
+                    ++total;
+                    aligned += b == 0;
+                }
             }
-        }
-    }
 
-    std::cout << answer << '\n';
+    std::cout << aligned << '\n' << total << '\n';
 }
