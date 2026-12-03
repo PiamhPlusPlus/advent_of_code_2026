@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <iostream>
 #include <iterator>
@@ -10,11 +11,21 @@ int main() {
 
     constexpr std::string_view spectrum = "roygbv";
     auto phase = spectrum.find('r');
-    std::uint64_t revolutions = 0;
+    auto first = spectrum.size();
+    std::uint64_t revolutions = 0, instructions = 0;
 
-    for (std::istreambuf_iterator<char> it{std::cin}, end; it != end; ++it)
-        if (const auto next = spectrum.find(*it); next != spectrum.npos)
-            revolutions += next <= std::exchange(phase, next);
+    for (std::istreambuf_iterator<char> it{std::cin}, end; it != end; ++it) {
+        const auto next = spectrum.find(*it);
+        if (next == spectrum.npos)
+            continue;
 
-    std::cout << revolutions * spectrum.size() + phase << '\n';
+        revolutions += next <= std::exchange(phase, next);
+        ++instructions;
+
+        if (next)
+            first = std::min(first, next);
+    }
+
+    std::cout << revolutions * spectrum.size() + phase << '\n'
+              << instructions * spectrum.size() - (spectrum.size() - first) << '\n';
 }
