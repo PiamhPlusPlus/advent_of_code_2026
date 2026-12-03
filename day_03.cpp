@@ -2,8 +2,8 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
-#include <algorithm>
 
 using u64 = std::uint64_t;
 
@@ -33,17 +33,20 @@ int main() {
     }
 
     const std::size_t words = (W + 63) / 64;
+    const std::size_t stride = words + 1;
 
-    std::vector<std::vector<u64>> forest(
-        H, std::vector<u64>(words)
-    );
+    std::vector<u64> forest(H * stride, 0);
+
+    auto at = [&](std::size_t y, std::size_t w) -> u64& {
+        return forest[y * stride + w];
+    };
 
     for (std::size_t y = 0; y < H; ++y)
         for (std::size_t x = 0; x < W; ++x)
-            forest[y][x / 64] |=
+            at(y, x / 64) |=
                 u64(grid[y][x] == '#') << (x % 64);
 
-    std::uint64_t answer = 0;
+    u64 answer = 0;
 
     for (std::size_t d = 1; d < H; ++d) {
         const std::size_t word_shift = d / 64;
@@ -52,12 +55,10 @@ int main() {
         for (std::size_t y = 0; y + d < H; ++y) {
 
             auto common = [&](std::size_t w) -> u64 {
-                return w < words
-                    ? forest[y][w] & forest[y + d][w]
-                    : 0;
+                return at(y, w) & at(y + d, w);
             };
 
-            for (std::size_t w = 0; w < words; ++w) {
+            for (std::size_t w = 0; w + word_shift < words; ++w) {
                 const std::size_t s = w + word_shift;
 
                 u64 shifted = common(s) >> bit_shift;
